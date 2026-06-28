@@ -29,14 +29,20 @@ header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,rgba(1
 .gear{flex:0 0 auto;width:38px;height:38px;border:1px solid var(--line2);background:var(--card);border-radius:11px;color:var(--mut);font-size:17px;display:grid;place-items:center;cursor:pointer}
 .gear:active{background:var(--card2)}
 /* scoreboard table */
-.board{padding:4px 12px 12px}
+.board{padding:4px 12px 10px}
+.totbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tcell{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px 9px;text-align:center}
+.tcell.lead{box-shadow:0 0 0 1px var(--gold) inset}
+.tcell .tmd{position:absolute;top:4px;right:7px;font-size:12px}
+.tcell .tnm{font-family:'Oswald';font-weight:600;font-size:13px;letter-spacing:.05em;text-transform:uppercase}
+.tcell .tpt{font-family:'Oswald';font-weight:700;font-size:26px;line-height:1;margin-top:2px;font-variant-numeric:tabular-nums}
 .btable{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .btable th,.btable td{padding:8px 6px;text-align:center;font-variant-numeric:tabular-nums}
 .btable thead th{font-family:'Oswald';font-weight:600;font-size:13px;letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--line2);padding-top:10px;padding-bottom:8px}
 .btable thead th.cnr{text-align:left;color:var(--mut2);font-size:10px;letter-spacing:.12em;padding-left:12px}
 .btable tbody td{font-family:'Oswald';font-weight:600;font-size:16px;color:var(--ink);border-bottom:1px solid rgba(31,59,46,.55)}
 .btable tbody td.rl{text-align:left;font-family:'Inter';font-weight:500;font-size:11px;line-height:1.15;letter-spacing:.02em;color:var(--mut);text-transform:none;padding-left:12px;white-space:normal}
-.btable tr.tap td.rl::after{content:' ›';color:var(--mut2);font-weight:700}
+.btable tr.tap td.rl::after{content:' ›';color:var(--gold);font-weight:700}
 .btable tr.total td{font-size:21px;font-weight:700;border-bottom:none;padding-top:10px;padding-bottom:11px}
 .btable tr.total{background:linear-gradient(180deg,rgba(245,197,66,.06),transparent)}
 .btable tr.total td.rl{font-family:'Oswald';font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--chalk)}
@@ -272,18 +278,30 @@ function timeLabel(dt){const d=parse(dt);return String(d.getHours()).padStart(2,
 const board=document.getElementById("board"),list=document.getElementById("list"),prog=document.getElementById("prog");
 function leadOf(obj){ let mx=-1,who=null; for(const p of PEOPLE){ if(obj[p]>mx){mx=obj[p];who=p;} } let n=0; for(const p of PEOPLE) if(obj[p]===mx) n++; return (mx>0&&n===1)?who:null; }
 function renderBoard(){
+  const b=breakdown(); const ld=leadOf(b.tot);
+  const ranked=[...PEOPLE].sort((x,y)=>b.tot[y]-b.tot[x]); const med=["🥇","🥈","🥉"];
+  let html='';
+  for(const p of PEOPLE){ const rk=ranked.indexOf(p);
+    html+='<div class="tcell'+(p===ld?' lead':'')+'"><div class="tmd">'+(b.tot[p]>0?med[rk]:'')+'</div><div class="tnm" style="color:var(--'+p+')">'+p+'</div><div class="tpt">'+b.tot[p]+'</div></div>'; }
+  board.innerHTML='<div class="totbar">'+html+'</div>';
+  board.onclick=openTotals; board.style.cursor='pointer';
+  const played=MATCHES.filter(m=>{const r=state.results[m.i];return r&&r[0]!=null&&r[1]!=null;}).length;
+  prog.innerHTML='Toplam puan · ayrıntı için dokun ›&nbsp;&nbsp;·&nbsp;&nbsp;'+played+'/'+MATCHES.length+' maç skoru girildi';
+  prog.onclick=openTotals; prog.style.cursor='pointer';
+}
+function openTotals(){
+  document.getElementById("sheetTitle").textContent="Puan Tablosu";
+  document.getElementById("shareView").style.display="none"; document.getElementById("brkView").style.display="";
   const b=breakdown();
   const rows=[["Grup aşaması",b.g,null],["Eşleşme (Son 32)",b.e,"esl"],["Son 32 maç skoru",b.k,null],["Eşleşme (Son 16)",b.ko,"ko16"],["Grup sıralaması",b.gr,"grp"],["3.'ler sıralaması",b.th,"thr"]];
-  let html='<table class="btable"><thead><tr><th class="cnr">Puan Tablosu</th>'+PEOPLE.map(p=>'<th style="color:var(--'+p+')">'+p+'</th>').join("")+'</tr></thead><tbody>';
-  for(const [lbl,obj,det] of rows){ const ld=leadOf(obj);
-    html+='<tr'+(det?' data-det="'+det+'" class="tap"':'')+'><td class="rl">'+lbl+'</td>'+PEOPLE.map(p=>'<td class="'+(p===ld?'lead':'')+'">'+obj[p]+'</td>').join("")+'</tr>'; }
+  let html='<table class="btable"><thead><tr><th class="cnr">Kategori</th>'+PEOPLE.map(p=>'<th style="color:var(--'+p+')">'+p+'</th>').join("")+'</tr></thead><tbody>';
+  for(const [lbl,obj,det] of rows){ const ld2=leadOf(obj);
+    html+='<tr'+(det?' data-det="'+det+'" class="tap"':'')+'><td class="rl">'+lbl+'</td>'+PEOPLE.map(p=>'<td class="'+(p===ld2?'lead':'')+'">'+obj[p]+'</td>').join("")+'</tr>'; }
   const ldt=leadOf(b.tot);
-  html+='<tr class="total"><td class="rl">Toplam</td>'+PEOPLE.map(p=>'<td class="'+(p===ldt?'lead':'')+'">'+b.tot[p]+'</td>').join("")+'</tr>';
-  html+='</tbody></table>';
-  board.innerHTML=html;
-  board.querySelectorAll('tr.tap').forEach(tr=>{ tr.style.cursor='pointer'; const d=tr.dataset.det; tr.onclick=()=>{ if(d==='esl')openBracket(); else if(d==='grp')openGroups(); else if(d==='thr')openThird(); else if(d==='ko16')openKo16(); }; });
-  const played=MATCHES.filter(m=>{const r=state.results[m.i];return r&&r[0]!=null&&r[1]!=null;}).length;
-  prog.innerHTML='<b>'+played+'</b>/'+MATCHES.length+' maç skoru girildi · Eşleşme / sıralama satırlarına dokun → detay';
+  html+='<tr class="total"><td class="rl">Toplam</td>'+PEOPLE.map(p=>'<td class="'+(p===ldt?'lead':'')+'">'+b.tot[p]+'</td>').join("")+'</tr></tbody></table>'+'<p style="color:var(--mut2);font-size:11px;margin:10px 2px 0">› işaretli satırlara dokununca o puanlamanın kırılımı açılır.</p>';
+  const bb=document.getElementById("brkBody"); bb.innerHTML=html;
+  bb.querySelectorAll('tr.tap').forEach(tr=>{ tr.style.cursor='pointer'; const d=tr.dataset.det; tr.onclick=()=>{ if(d==='esl')openBracket(); else if(d==='grp')openGroups(); else if(d==='thr')openThird(); else if(d==='ko16')openKo16(); }; });
+  scrim.classList.add("open");
 }
 function predRowHTML(m,p,r,has){
   let guess;
@@ -320,6 +338,15 @@ function renderList(){
   list.querySelectorAll('.score-in input').forEach(inp=>{inp.addEventListener('input',onScoreInput);inp.addEventListener('focus',()=>inp.select());});
   list.querySelectorAll('.guess.edit input').forEach(inp=>{inp.addEventListener('input',onPredInput);inp.addEventListener('focus',()=>inp.select());});
   list.querySelectorAll('.adv-btn').forEach(b=>b.addEventListener('click',onAdvPick));
+}
+function scrollToCurrent(){
+  let target=null;
+  for(const m of MATCHES){ const r=state.results[m.i]; if(!(r&&r[0]!=null&&r[1]!=null)){ target=m.i; break; } }
+  if(target==null) target=MATCHES[MATCHES.length-1].i;
+  const card=list.querySelector('[data-i="'+target+'"]'); if(!card) return;
+  const hd=document.querySelector('header'); const hh=hd?hd.offsetHeight:120;
+  const y=window.scrollY + card.getBoundingClientRect().top - hh - 10;
+  window.scrollTo({top: Math.max(0,y), behavior:'auto'});
 }
 function updatePoints(card,i){
   const m=MATCHES.find(x=>x.i===i); const r=state.results[i]; const has=r&&r[0]!=null&&r[1]!=null;
@@ -446,6 +473,10 @@ document.getElementById("clearAll").onclick=()=>{if(confirm("Girilen tüm maç s
 
 try{
   const origin=load(); renderBoard(); renderList();
+  let userMoved=false; ["wheel","touchmove","keydown"].forEach(ev=>window.addEventListener(ev,()=>{userMoved=true;},{passive:true}));
+  const autoScroll=()=>{ if(!userMoved) try{ scrollToCurrent(); }catch(e){} };
+  if(typeof requestAnimationFrame==="function") requestAnimationFrame(()=>requestAnimationFrame(autoScroll)); else setTimeout(autoScroll,60);
+  window.addEventListener("load",autoScroll);
   if(origin==="link") setTimeout(()=>toast("Paylaşılan tablo yüklendi ✓"),300);
   window.addEventListener('hashchange',()=>{const h=readHash();if(h){state=h;save();renderBoard();renderList();}});
 }catch(err){ document.getElementById("list").innerHTML='<div style="padding:30px 16px;text-align:center;color:#eaf4ee"><p style="color:#ff5a3c;font-weight:600">Uygulama başlatılamadı</p><p style="color:#7fa292;font-size:13px">'+(err&&err.message||err)+'</p></div>'; }
